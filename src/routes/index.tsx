@@ -32,19 +32,14 @@ import {
 import { toast } from "sonner";
 
 import logoImg from "@/assests/elshaddai-logo.png";
-import signatureImg from "@/assests/waffle-signature.jpg";
-import chocolateImg from "@/assests/waffle-chocolate.jpg";
-import fruitImg from "@/assests/waffle-fruit.jpg";
-import icecreamImg from "@/assests/waffle-icecream.jpg";
-import milkshakeImg from "@/assests/milkshake.jpg";
-import drinksImg from "@/assests/drinks.jpg";
-import addonsImg from "@/assests/addons.jpg";
 import g1 from "@/assests/gallery-1.jpg";
 import g2 from "@/assests/gallery-2.jpg";
 import g3 from "@/assests/gallery-3.jpg";
 import g4 from "@/assests/gallery-4.jpg";
 import g5 from "@/assests/gallery-5.jpg";
 import g6 from "@/assests/gallery-6.jpg";
+import { DEFAULT_MENU, type MenuItem } from "@/data/menu";
+import { supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -79,68 +74,6 @@ export const Route = createFileRoute("/")({
 });
 
 /* ---------- Data ---------- */
-
-type MenuItem = {
-  name: string;
-  price: string;
-  desc: string;
-  category: string;
-  image: string;
-};
-
-const CATEGORIES = [
-  "All",
-  "Signature Waffles",
-  "Chocolate Waffles",
-  "Fruit Waffles",
-  "Ice Cream Waffles",
-  "Drinks",
-  "Milkshakes",
-  "Add-ons",
-] as const;
-
-const MENU: MenuItem[] = [
-  // Signature
-  { category: "Signature Waffles", name: "Elshaddai Special", price: "₹199", desc: "Heart-shaped Belgian waffle, caramel drizzle, edible gold & berries.", image: signatureImg },
-  { category: "Signature Waffles", name: "Golden Honeycomb", price: "₹179", desc: "Crisp waffle glazed with honey butter and crushed honeycomb.", image: signatureImg },
-  { category: "Signature Waffles", name: "Nutty Caramel Crunch", price: "₹169", desc: "Salted caramel, toasted almonds and hazelnut crumble.", image: signatureImg },
-
-  // Chocolate
-  { category: "Chocolate Waffles", name: "Belgian Dark Chocolate", price: "₹149", desc: "Molten dark Belgian chocolate poured over a warm waffle.", image: chocolateImg },
-  { category: "Chocolate Waffles", name: "Choco Hazelnut", price: "₹159", desc: "Creamy Nutella with roasted hazelnuts.", image: chocolateImg },
-  { category: "Chocolate Waffles", name: "Triple Chocolate Overload", price: "₹189", desc: "Dark, milk and white chocolate with choco chips.", image: chocolateImg },
-  { category: "Chocolate Waffles", name: "KitKat Crush", price: "₹169", desc: "Crushed KitKat, milk chocolate and whipped cream.", image: chocolateImg },
-
-  // Fruit
-  { category: "Fruit Waffles", name: "Strawberry Bliss", price: "₹149", desc: "Fresh strawberries, strawberry compote and cream.", image: fruitImg },
-  { category: "Fruit Waffles", name: "Blueberry Sunrise", price: "₹159", desc: "Wild blueberries, honey glaze and mint.", image: fruitImg },
-  { category: "Fruit Waffles", name: "Tropical Medley", price: "₹169", desc: "Kiwi, banana, mango and passionfruit drizzle.", image: fruitImg },
-  { category: "Fruit Waffles", name: "Banana Nutella", price: "₹149", desc: "Ripe banana, warm Nutella and roasted nuts.", image: fruitImg },
-
-  // Ice Cream
-  { category: "Ice Cream Waffles", name: "Classic Vanilla Cloud", price: "₹169", desc: "Two scoops of Madagascar vanilla with chocolate sauce.", image: icecreamImg },
-  { category: "Ice Cream Waffles", name: "Death by Chocolate", price: "₹199", desc: "Chocolate ice cream, fudge and brownie chunks.", image: icecreamImg },
-  { category: "Ice Cream Waffles", name: "Butterscotch Delight", price: "₹179", desc: "Butterscotch ice cream, praline crunch and caramel.", image: icecreamImg },
-  { category: "Ice Cream Waffles", name: "Cookies & Cream", price: "₹179", desc: "Oreo ice cream with crushed cookies and cream.", image: icecreamImg },
-
-  // Drinks
-  { category: "Drinks", name: "Hot Chocolate", price: "₹99", desc: "Rich Belgian cocoa with whipped cream.", image: drinksImg },
-  { category: "Drinks", name: "Cappuccino", price: "₹89", desc: "Freshly brewed espresso topped with silky foam.", image: drinksImg },
-  { category: "Drinks", name: "Cold Coffee", price: "₹109", desc: "Blended cold brew with vanilla ice cream.", image: drinksImg },
-  { category: "Drinks", name: "Iced Latte", price: "₹119", desc: "Chilled espresso, cold milk and a whisper of syrup.", image: drinksImg },
-
-  // Milkshakes
-  { category: "Milkshakes", name: "Chocolate Fudge Shake", price: "₹149", desc: "Thick chocolate shake, whipped cream and wafer.", image: milkshakeImg },
-  { category: "Milkshakes", name: "Strawberry Cream", price: "₹139", desc: "Strawberries, cream and vanilla ice cream.", image: milkshakeImg },
-  { category: "Milkshakes", name: "Oreo Storm", price: "₹159", desc: "Crushed Oreos blended with vanilla ice cream.", image: milkshakeImg },
-  { category: "Milkshakes", name: "Kitkat Shake", price: "₹159", desc: "KitKat, milk chocolate and cream, blended thick.", image: milkshakeImg },
-
-  // Add-ons
-  { category: "Add-ons", name: "Extra Ice Cream Scoop", price: "₹40", desc: "Vanilla, chocolate, strawberry or butterscotch.", image: addonsImg },
-  { category: "Add-ons", name: "Chocolate Sauce", price: "₹20", desc: "Extra drizzle of rich Belgian chocolate.", image: addonsImg },
-  { category: "Add-ons", name: "Fresh Fruits", price: "₹30", desc: "Handful of seasonal cut fruits.", image: addonsImg },
-  { category: "Add-ons", name: "Whipped Cream", price: "₹20", desc: "A cloud of freshly whipped cream.", image: addonsImg },
-];
 
 const NAV_LINKS = [
   { id: "home", label: "Home" },
@@ -243,7 +176,9 @@ function Index() {
   const [navOpen, setNavOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [showTop, setShowTop] = useState(false);
-  const [activeCat, setActiveCat] = useState<(typeof CATEGORIES)[number]>("All");
+  const [activeCat, setActiveCat] = useState("All");
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(DEFAULT_MENU);
+  const [menuPosterUrl, setMenuPosterUrl] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<string | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
@@ -282,6 +217,42 @@ function Index() {
 
 
   useReveal();
+
+  useEffect(() => {
+    if (!supabase) return;
+
+    supabase
+      .from("menu_items")
+      .select("id,name,category,description,price,image_url,sort_order")
+      .eq("is_available", true)
+      .order("sort_order", { ascending: true })
+      .then(({ data, error }) => {
+        if (error || !data?.length) return;
+        setMenuItems(
+          data.map((item) => {
+            const fallback = DEFAULT_MENU.find((defaultItem) => defaultItem.name === item.name);
+            return {
+              id: item.id,
+              name: item.name,
+              category: item.category,
+              price: `₹${Number(item.price).toFixed(0)}`,
+              desc: item.description,
+              image: fallback?.image ?? DEFAULT_MENU[0].image,
+              imageUrl: item.image_url ?? undefined,
+            };
+          }),
+        );
+      });
+
+    supabase
+      .from("site_settings")
+      .select("value")
+      .eq("key", "menu_poster_url")
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.value) setMenuPosterUrl(data.value);
+      });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -329,9 +300,14 @@ function Index() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  const categories = useMemo(
+    () => ["All", ...new Set(menuItems.map((item) => item.category))],
+    [menuItems],
+  );
+
   const filteredMenu = useMemo(
-    () => (activeCat === "All" ? MENU : MENU.filter((m) => m.category === activeCat)),
-    [activeCat],
+    () => (activeCat === "All" ? menuItems : menuItems.filter((m) => m.category === activeCat)),
+    [activeCat, menuItems],
   );
 
   const visibleReviews = useMemo(() => {
@@ -356,7 +332,7 @@ function Index() {
     e.currentTarget.reset();
   };
 
-  const handleCheckout = (e: FormEvent<HTMLFormElement>) => {
+  const handleCheckout = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (cart.length === 0) return toast.error("Your cart is empty.");
     const fd = new FormData(e.currentTarget);
@@ -382,6 +358,25 @@ function Index() {
       `*Total: ${formatINR(cartTotal)}*\n` +
       `💳 Payment: ${payMethod === "upi" ? "UPI (paid/paying online)" : "Cash on Pickup/Delivery"}\n` +
       (notes ? `\n📝 Notes: ${notes}\n` : "");
+
+    if (supabase) {
+      const { error } = await supabase.from("orders").insert({
+        customer_name: name,
+        phone,
+        fulfillment_type: type,
+        address: type === "delivery" ? address : null,
+        notes: notes || null,
+        payment_method: payMethod,
+        payment_status: "pending",
+        total_amount: cartTotal,
+        items: cart,
+      });
+
+      if (error) {
+        console.error("Could not save order", error);
+        return toast.error("We could not save your order. Please try again.");
+      }
+    }
 
     if (payMethod === "upi") {
       const upi = `upi://pay?pa=${encodeURIComponent(OWNER_UPI)}&pn=${encodeURIComponent(
@@ -722,9 +717,15 @@ function Index() {
             </p>
           </div>
 
+          {menuPosterUrl && (
+            <div className="mx-auto mt-8 max-w-md overflow-hidden rounded-3xl border border-[color:var(--gold)]/25 bg-card p-2 shadow-[var(--shadow-soft)]" data-reveal>
+              <img src={menuPosterUrl} alt="Elshaddai waffle menu" className="w-full rounded-2xl" />
+            </div>
+          )}
+
           {/* Category filters */}
           <div className="mt-10 flex flex-wrap justify-center gap-2" data-reveal>
-            {CATEGORIES.map((c) => {
+            {categories.map((c) => {
               const active = c === activeCat;
               return (
                 <button
@@ -754,7 +755,7 @@ function Index() {
               >
                 <div className="relative aspect-[4/3] overflow-hidden">
                   <img
-                    src={item.image}
+                    src={item.imageUrl || item.image}
                     alt={item.name}
                     loading="lazy"
                     width={800}
@@ -787,7 +788,7 @@ function Index() {
           </div>
 
           <p className="mt-8 text-center text-xs text-muted-foreground">
-            Menu items and prices are indicative. Please call <a href="tel:7092778279" className="underline">70927 78279</a> to confirm availability.
+            Freshly made to order. Please call <a href="tel:7092778279" className="underline">70927 78279</a> for availability.
           </p>
         </div>
       </section>
