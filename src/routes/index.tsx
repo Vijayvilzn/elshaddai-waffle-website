@@ -32,6 +32,7 @@ import {
 import { toast } from "sonner";
 
 import logoImg from "@/assests/elshaddai-logo.png";
+import signatureImg from "@/assests/waffle-signature.jpg";
 import g1 from "@/assests/gallery-1.jpg";
 import g2 from "@/assests/gallery-2.jpg";
 import g3 from "@/assests/gallery-3.jpg";
