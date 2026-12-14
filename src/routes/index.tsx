@@ -224,13 +224,15 @@ function Index() {
 
     supabase
       .from("menu_items")
-      .select("id,name,category,description,price,image_url,sort_order")
+      .select("id,name,category,description,price,image_url,sort_order,track_stock,stock_quantity")
       .eq("is_available", true)
       .order("sort_order", { ascending: true })
       .then(({ data, error }) => {
         if (error || !data?.length) return;
         setMenuItems(
-          data.map((item) => {
+          data
+            .filter((item) => !item.track_stock || Number(item.stock_quantity) > 0)
+            .map((item) => {
             const fallback = DEFAULT_MENU.find((defaultItem) => defaultItem.name === item.name);
             return {
               id: item.id,

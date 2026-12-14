@@ -25,9 +25,14 @@ create table if not exists public.menu_items (
   image_url text,
   sort_order integer not null default 0,
   is_available boolean not null default true,
+  track_stock boolean not null default false,
+  stock_quantity integer not null default 0 check (stock_quantity >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.menu_items add column if not exists track_stock boolean not null default false;
+alter table public.menu_items add column if not exists stock_quantity integer not null default 0;
 
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "re
 import { Check, ImagePlus, LogOut, Package, Pencil, Plus, RefreshCw, Save, Trash2, Upload, X } from "lucide-react";
 
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { DEFAULT_MENU } from "@/data/menu";
 
 type MenuRow = {
   id: string;
@@ -13,6 +14,8 @@ type MenuRow = {
   image_url: string | null;
   sort_order: number;
   is_available: boolean;
+  track_stock: boolean;
+  stock_quantity: number;
 };
 
 type OrderRow = {
@@ -39,6 +42,8 @@ const emptyMenuForm: MenuForm = {
   image_url: null,
   sort_order: 0,
   is_available: true,
+  track_stock: false,
+  stock_quantity: 0,
 };
 
 export const Route = createFileRoute("/admin")({ component: AdminPage });
@@ -56,6 +61,24 @@ function AdminPage() {
   const [posterUrl, setPosterUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+
+  const importStarterMenu = async () => {
+    if (!supabase) return;
+    const rows = DEFAULT_MENU.map((item, index) => ({
+      name: item.name,
+      category: item.category,
+      description: item.desc,
+      price: Number(item.price.replace(/[^\d.]/g, "")),
+      sort_order: (index + 1) * 10,
+      is_available: true,
+      track_stock: false,
+      stock_quantity: 0,
+    }));
+    const { error } = await supabase.from("menu_items").upsert(rows, { onConflict: "name,category", ignoreDuplicates: true });
+    if (error) return setMessage(error.message);
+    setMessage("Starter menu imported. You can now add photos and edit every row.");
+    await loadData();
+  };
 
   const loadData = async () => {
     if (!supabase) return;
@@ -127,6 +150,29 @@ function AdminPage() {
     setMessage("Image uploaded. Save your changes to publish it.");
   };
 
+  const uploadItemImage = async (item: MenuRow, file: File) => {
+    if (!supabase) return;
+    const safeName = file.name.toLowerCase().replace(/[^a-z0-9.]+/g, "-");
+    const path = `items/${Date.now()}-${safeName}`;
+    const { error: uploadError } = await supabase.storage.from("menu-images").upload(path, file, {
+      cacheControl: "3600",
+      upsert: false,
+    });
+    if (uploadError) return setMessage(uploadError.message);
+    const { data } = supabase.storage.from("menu-images").getPublicUrl(path);
+    const { error } = await supabase.from("menu_items").update({ image_url: data.publicUrl }).eq("id", item.id);
+    if (error) return setMessage(error.message);
+    setMessage(`${item.name} image updated.`);
+    await loadData();
+  };
+
+  const toggleAvailability = async (item: MenuRow) => {
+    if (!supabase) return;
+    const { error } = await supabase.from("menu_items").update({ is_available: !item.is_available }).eq("id", item.id);
+    if (error) return setMessage(error.message);
+    await loadData();
+  };
+
   const saveMenuItem = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!supabase || !menuForm.name.trim() || menuForm.price <= 0) return;
@@ -157,6 +203,8 @@ function AdminPage() {
       image_url: item.image_url,
       sort_order: item.sort_order,
       is_available: item.is_available,
+      track_stock: item.track_stock,
+      stock_quantity: item.stock_quantity,
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -242,13 +290,31 @@ function AdminPage() {
               <input required value={menuForm.name} onChange={(event) => setMenuForm({ ...menuForm, name: event.target.value })} placeholder="Item name" className="w-full rounded-2xl border border-border bg-background px-4 py-3" />
               <div className="grid gap-4 sm:grid-cols-2"><input required type="number" min="0" value={menuForm.price} onChange={(event) => setMenuForm({ ...menuForm, price: Number(event.target.value) })} placeholder="Price" className="w-full rounded-2xl border border-border bg-background px-4 py-3" /><input value={menuForm.category} onChange={(event) => setMenuForm({ ...menuForm, category: event.target.value })} placeholder="Category" className="w-full rounded-2xl border border-border bg-background px-4 py-3" /></div>
               <textarea value={menuForm.description} onChange={(event) => setMenuForm({ ...menuForm, description: event.target.value })} placeholder="Short description" rows={3} className="w-full rounded-2xl border border-border bg-background px-4 py-3" />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="flex items-center gap-3 rounded-2xl border border-border bg-background px-4 py-3 text-sm"><input type="checkbox" checked={menuForm.track_stock} onChange={(event) => setMenuForm({ ...menuForm, track_stock: event.target.checked })} className="h-4 w-4 accent-[color:var(--gold)]" /> Track stock</label>
+                <input type="number" min="0" value={menuForm.stock_quantity} onChange={(event) => setMenuForm({ ...menuForm, stock_quantity: Number(event.target.value) })} placeholder="Stock quantity" className="w-full rounded-2xl border border-border bg-background px-4 py-3" />
+              </div>
+              <label className="flex items-center gap-3 rounded-2xl border border-border bg-background px-4 py-3 text-sm"><input type="checkbox" checked={menuForm.is_available} onChange={(event) => setMenuForm({ ...menuForm, is_available: event.target.checked })} className="h-4 w-4 accent-[color:var(--gold)]" /> Show this item on the website</label>
               <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[color:var(--gold)]/60 px-4 py-4 text-sm font-semibold text-primary"><Upload className="h-4 w-4" />{menuForm.image_url ? "Replace item image" : "Upload item image"}<input type="file" accept="image/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadFile(file, "item"); }} /></label>
               {menuForm.image_url && <img src={menuForm.image_url} alt="Selected menu item" className="h-32 w-full rounded-2xl object-cover" />}
               <div className="flex gap-3"><button disabled={saving} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground disabled:opacity-50"><Save className="h-4 w-4" /> {saving ? "Saving…" : editingId ? "Update item" : "Add item"}</button>{editingId && <button type="button" onClick={() => { setEditingId(null); setMenuForm(emptyMenuForm); }} className="rounded-full border border-border px-5 py-3 font-semibold text-primary">Cancel</button>}</div>
             </form>
           </div>
 
-          <div className="rounded-3xl bg-card p-6 shadow-[var(--shadow-soft)]"><div className="flex items-center justify-between"><div><p className="text-xs font-semibold uppercase tracking-[0.25em] text-caramel">Published catalogue</p><h2 className="mt-2 font-display text-2xl font-bold text-primary">{menu.length} items</h2></div><button onClick={() => void loadData()} className="rounded-full border border-border p-2 text-primary"><RefreshCw className="h-4 w-4" /></button></div><div className="mt-5 max-h-[520px] space-y-3 overflow-y-auto pr-1">{menu.map((item) => <div key={item.id} className="flex items-center gap-3 rounded-2xl border border-border p-3"><img src={item.image_url || "/favicon.ico"} alt="" className="h-14 w-14 rounded-xl bg-primary/5 object-cover" /><div className="min-w-0 flex-1"><p className="truncate font-semibold text-primary">{item.name}</p><p className="text-xs text-muted-foreground">{item.category} · ₹{Number(item.price).toFixed(0)}{!item.is_available && " · Hidden"}</p></div><button onClick={() => editMenuItem(item)} className="rounded-full border border-border p-2 text-primary"><Pencil className="h-4 w-4" /></button><button onClick={() => void deleteMenuItem(item.id)} className="rounded-full border border-red-200 p-2 text-red-600"><Trash2 className="h-4 w-4" /></button></div>)}{menu.length === 0 && <p className="rounded-2xl bg-primary/5 p-5 text-sm text-muted-foreground">Run the setup SQL and add your first menu items here.</p>}</div></div>
+          <div className="rounded-3xl bg-card p-6 shadow-[var(--shadow-soft)]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><p className="text-xs font-semibold uppercase tracking-[0.25em] text-caramel">Menu manager</p><h2 className="mt-2 font-display text-2xl font-bold text-primary">{menu.length} items</h2></div>
+              <div className="flex items-center gap-2"><button onClick={() => void importStarterMenu()} className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground"><Plus className="h-3.5 w-3.5" /> Import starter menu</button><button onClick={() => void loadData()} className="rounded-full border border-border p-2 text-primary" aria-label="Refresh menu"><RefreshCw className="h-4 w-4" /></button></div>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">Manage every item from one table. Use Edit for price and stock, or upload a photo directly from the row.</p>
+            <div className="mt-5 overflow-x-auto rounded-2xl border border-border">
+              <table className="w-full min-w-[760px] text-left text-sm">
+                <thead><tr className="border-b border-border bg-primary/[0.03] text-xs uppercase tracking-wider text-muted-foreground"><th className="px-4 py-3">Item</th><th className="px-4 py-3">Category</th><th className="px-4 py-3">Price</th><th className="px-4 py-3">Stock</th><th className="px-4 py-3">Available</th><th className="px-4 py-3 text-right">Actions</th></tr></thead>
+                <tbody>{menu.map((item) => <tr key={item.id} className="border-b border-border/70 last:border-0 hover:bg-primary/[0.02]"><td className="px-4 py-3"><div className="flex items-center gap-3"><div className="relative"><img src={item.image_url || "/favicon.ico"} alt="" className="h-12 w-12 rounded-xl bg-primary/5 object-cover" /><label className="absolute -bottom-2 -right-2 cursor-pointer rounded-full bg-primary p-1.5 text-primary-foreground shadow" title="Change image"><Upload className="h-3 w-3" /><input type="file" accept="image/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadItemImage(item, file); }} /></label></div><div><p className="font-semibold text-primary">{item.name}</p><p className="max-w-[240px] truncate text-xs text-muted-foreground">{item.description}</p></div></div></td><td className="px-4 py-3 text-muted-foreground">{item.category}</td><td className="px-4 py-3 font-semibold text-primary">₹{Number(item.price).toFixed(0)}</td><td className="px-4 py-3 text-muted-foreground">{item.track_stock ? item.stock_quantity : "Not tracked"}</td><td className="px-4 py-3"><button onClick={() => void toggleAvailability(item)} className={`rounded-full px-3 py-1 text-xs font-semibold ${item.is_available ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>{item.is_available ? "Active" : "Hidden"}</button></td><td className="px-4 py-3"><div className="flex justify-end gap-2"><button onClick={() => editMenuItem(item)} className="rounded-full border border-border p-2 text-primary" title="Edit item"><Pencil className="h-4 w-4" /></button><button onClick={() => void deleteMenuItem(item.id)} className="rounded-full border border-red-200 p-2 text-red-600" title="Delete item"><Trash2 className="h-4 w-4" /></button></div></td></tr>)}</tbody>
+              </table>
+              {menu.length === 0 && <div className="p-8 text-center"><p className="font-semibold text-primary">Your catalogue is empty</p><p className="mt-1 text-sm text-muted-foreground">Click Import starter menu to add Classic Waffle and the rest of your menu.</p></div>}
+            </div>
+          </div>
         </section>
 
         <section className="mt-8 rounded-3xl bg-card p-6 shadow-[var(--shadow-soft)]"><div className="flex flex-wrap items-center justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.25em] text-caramel">Brand content</p><h2 className="mt-2 font-display text-2xl font-bold text-primary">Menu poster</h2><p className="mt-1 text-sm text-muted-foreground">Upload the full menu image; it will appear above the online menu.</p></div><label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border px-4 py-2 text-sm font-semibold text-primary"><Upload className="h-4 w-4" /> Upload poster<input type="file" accept="image/*" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadFile(file, "poster"); }} /></label></div>{posterUrl && <div className="mt-5 flex flex-wrap items-end gap-4"><img src={posterUrl} alt="Menu poster preview" className="max-h-80 rounded-2xl object-contain" /><button onClick={() => void savePoster()} className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground"><Save className="h-4 w-4" /> Publish poster</button></div>}</section>
